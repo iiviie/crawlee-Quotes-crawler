@@ -1,0 +1,2 @@
+crawlee[all]
+pydantic<2.10
