@@ -1,68 +1,76 @@
-import asyncio
-import json
-from crawlee.crawlers import BeautifulSoupCrawler, BeautifulSoupCrawlingContext
+"""Main entry point for Reddit AI Search Crawler."""
+import sys
+
+from src.search_engine import RedditSearchEngine
 
 
-async def main() -> None:
-    """Main function to run the crawler."""
+def run_interactive_mode(search_engine: RedditSearchEngine) -> None:
+    """Run the search system in interactive mode.
 
-    # List to store all scraped quotes
-    quotes_data = []
+    Args:
+        search_engine: Initialized search engine instance
+    """
+    print("\n" + "=" * 80)
+    print("REDDIT AI SEARCH - Interactive Mode")
+    print("=" * 80)
+    print("\nAsk me anything, and I'll search Reddit for relevant discussions!")
+    print("Type 'quit' or 'exit' to stop.\n")
 
-    # Create the crawler instance
-    crawler = BeautifulSoupCrawler(
-        max_requests_per_crawl=50,  # Limit requests to avoid overloading
-    )
+    while True:
+        try:
+            query = input("\nYour question: ").strip()
 
-    # Define the default request handler
-    @crawler.router.default_handler
-    async def request_handler(context: BeautifulSoupCrawlingContext) -> None:
-        """Handle each request and extract quote data."""
-        context.log.info(f'Processing {context.request.url}...')
+            if query.lower() in ['quit', 'exit', 'q']:
+                print("\nGoodbye!")
+                break
 
-        # Extract all quotes from the current page
-        quotes = context.soup.select('div.quote')
+            if not query:
+                print("Please enter a question.")
+                continue
 
-        for quote in quotes:
-            # Extract quote text
-            text = quote.select_one('span.text').get_text(strip=True)
+            answer = search_engine.search(query)
 
-            # Extract author name
-            author = quote.select_one('small.author').get_text(strip=True)
+            print("\n" + "=" * 80)
+            print("ANSWER")
+            print("=" * 80)
+            print(f"\n{answer}\n")
 
-            # Extract tags
-            tags = [tag.get_text(strip=True) for tag in quote.select('div.tags a.tag')]
+        except KeyboardInterrupt:
+            print("\n\nGoodbye!")
+            break
+        except Exception as e:
+            print(f"\nError: {e}")
+            print("Please try again with a different query.")
 
-            # Store the quote data
-            quote_data = {
-                'text': text,
-                'author': author,
-                'tags': tags
-            }
-            quotes_data.append(quote_data)
 
-            # Print the quote
-            print(f"\nQuote: {text}")
-            print(f"Author: {author}")
-            print(f"Tags: {', '.join(tags)}")
+def run_single_query(search_engine: RedditSearchEngine, query: str) -> None:
+    """Run a single query.
 
-        # Find and enqueue pagination links
-        next_page = context.soup.select_one('li.next a')
-        if next_page:
-            from urllib.parse import urljoin
-            next_url = urljoin(str(context.request.loaded_url), next_page['href'])
-            await context.add_requests([next_url])
+    Args:
+        search_engine: Initialized search engine instance
+        query: The search query
+    """
+    answer = search_engine.search(query)
 
-    # Run the crawler with the starting URL
-    await crawler.run(['https://quotes.toscrape.com'])
+    print("\n" + "=" * 80)
+    print("ANSWER")
+    print("=" * 80)
+    print(f"\n{answer}\n")
 
-    # Save all quotes to a JSON file
-    with open('quotes.json', 'w', encoding='utf-8') as f:
-        json.dump(quotes_data, f, indent=2, ensure_ascii=False)
 
-    print(f"\n\nTotal quotes scraped: {len(quotes_data)}")
-    print("Data saved to quotes.json")
+def main():
+    """Main function to run the Reddit AI search."""
+    search_engine = RedditSearchEngine()
+
+    # Check if query is provided as command line argument
+    if len(sys.argv) > 1:
+        # Single query mode
+        query = ' '.join(sys.argv[1:])
+        run_single_query(search_engine, query)
+    else:
+        # Interactive mode
+        run_interactive_mode(search_engine)
 
 
 if __name__ == '__main__':
-    asyncio.run(main())
+    main()

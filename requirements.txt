@@ -1,2 +1,5 @@
 crawlee[all]
 pydantic<2.10
+praw
+python-dotenv
+google-genai
